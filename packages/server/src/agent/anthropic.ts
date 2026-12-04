@@ -32,7 +32,9 @@ export interface AnthropicOptions {
 
 export const providerFromEnv = (): Provider => {
   const p = process.env.MODEL_PROVIDER ?? "anthropic";
-  if (p !== "anthropic" && p !== "bedrock") throw new Error(`MODEL_PROVIDER must be "anthropic" or "bedrock", got "${p}"`);
+  if (p !== "anthropic" && p !== "bedrock") {
+    throw new Error(`MODEL_PROVIDER must be "anthropic", "bedrock", "nvidia" or "demo", got "${p}"; the Claude adapter takes the first two`);
+  }
   return p;
 };
 

@@ -8,8 +8,10 @@ import { knowledgeBase, policies } from "@proptech/core/testing";
 // read, so `pnpm test` never spends money by accident). On Bedrock the bearer token is the opt-in, since an
 // ambient AWS region alone says nothing. Retrieval uses the offline hashing embedder, so only the model is real;
 // assertions are on behaviour the guards and tools guarantee, not on wording.
+// Claude only: the assertions hold for the model the guards and prompt were tuned on (MODEL_PROVIDER=nvidia skips it).
+const claude = process.env.MODEL_PROVIDER !== "nvidia" && process.env.MODEL_PROVIDER !== "demo";
 const credentialed =
-  !missingCredentials() && (providerFromEnv() === "anthropic" || !!process.env.AWS_BEARER_TOKEN_BEDROCK);
+  claude && !missingCredentials() && (providerFromEnv() === "anthropic" || !!process.env.AWS_BEARER_TOKEN_BEDROCK);
 describe.skipIf(!credentialed)("live agent", () => {
   it("answers a fact question with citations and hands off a viewing", { timeout: 120_000 }, async () => {
     const mcp = await connectInProcess({

@@ -10,7 +10,8 @@
     "./mcp": "./src/mcp/server.ts",
     "./connect": "./src/agent/connect.ts",
     "./select": "./src/agent/select.ts",
-    "./anthropic": "./src/agent/anthropic.ts"
+    "./anthropic": "./src/agent/anthropic.ts",
+    "./nvidia": "./src/agent/nvidia.ts"
   },
   "scripts": {
     "dev": "tsx src/api/main.ts --demo-fallback"

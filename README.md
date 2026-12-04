@@ -128,7 +128,9 @@ curl -N localhost:3000/inquiries -H "content-type: application/json" -d "{\"inqu
 
 The model is `claude-opus-5-5` by default; `ANTHROPIC_MODEL` and `ANTHROPIC_EFFORT` change it
 (`DECISIONS.md` 23). To run on Amazon Bedrock instead, set `MODEL_PROVIDER=bedrock`, `AWS_REGION` and
-`AWS_BEARER_TOKEN_BEDROCK` (`DECISIONS.md` 25). Tests use a scripted model and need no key;
+`AWS_BEARER_TOKEN_BEDROCK` (`DECISIONS.md` 25). To try open models for free, set `MODEL_PROVIDER=nvidia` and an
+`NVIDIA_API_KEY` from [build.nvidia.com](https://build.nvidia.com/); `NVIDIA_MODEL` picks the model. The prompt and
+thresholds were tuned on Claude, so expect more hand-offs (`DECISIONS.md` 40). Tests use a scripted model and need no key;
 `packages/server/test/agent-live.test.ts` runs against the real model when credentials are set in the environment.
 
 ## Evals
@@ -222,7 +224,7 @@ packages/core/src/retrieval/    chunker, BM25, embedders, vector store, reranker
 packages/core/src/agent/        model interface, tool-use loop, guards, prompt
 packages/core/scripts/          index, calibrate, experiments
 packages/server/src/mcp/        tool and resource definitions, stdio and Streamable HTTP entry points
-packages/server/src/agent/      Claude API and Bedrock adapter, in-process MCP client, `pnpm ask`
+packages/server/src/agent/      Claude API/Bedrock and NVIDIA adapters, in-process MCP client, `pnpm ask`
 packages/server/src/api/        HTTP server: /inquiries (SSE), /mcp, and /handoffs, /sources for the web app
 packages/*/test/                unit tests, retrieval tests, in-memory MCP client tests
 apps/web/                       the inquiry desk: Vite, React, one stylesheet; Playwright tests in e2e/

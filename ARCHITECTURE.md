@@ -12,6 +12,7 @@ flowchart TD
   cli(["pnpm ask"]) --> loop
   api --> loop["Agent loop<br/>packages/core/src/agent"]
   loop -- "Messages API" --> model[("Claude<br/>API or Bedrock")]
+  loop -. "Chat Completions<br/>(MODEL_PROVIDER=nvidia)" .-> nvidia[("NVIDIA<br/>build.nvidia.com")]
   loop -- "MCP client, in-process" --> mcp["MCP server<br/>packages/server/src/mcp"]
   desktop(["Claude Desktop,<br/>MCP Inspector"]) -- "stdio or Streamable HTTP" --> mcp
   subgraph tools ["Tools: the only things the agent can do"]
@@ -86,7 +87,7 @@ cover that gap with a model judge (see "What broke" in the [README](README.md#wh
 | `pnpm test`, `pnpm test:e2e`, CI | yes: scripted model, demo model, hashing embedder | nothing |
 | `pnpm dev` without a key | yes: rule-based demo model driving the same tools and guards (`DECISIONS.md` 28) | nothing |
 | Retrieval with e5 and the reranker | yes, after a one-time download of about 690 MB into `.models/` | network once |
-| `pnpm ask`, `pnpm dev` with a key, `pnpm eval` | no | `ANTHROPIC_API_KEY`, or Bedrock settings |
+| `pnpm ask`, `pnpm dev` with a key, `pnpm eval` | no | `ANTHROPIC_API_KEY`, Bedrock settings, or `NVIDIA_API_KEY` |
 
 All listing and policy data is synthetic, and nothing leaves the machine except the model calls.
 
@@ -94,7 +95,7 @@ All listing and policy data is synthetic, and nothing leaves the machine except 
 
 ```
 packages/core     domain, retrieval, agent loop, guards     no MCP server, HTTP or model provider imports
-packages/server   MCP server, HTTP API, Claude/Bedrock adapter, ask CLI
+packages/server   MCP server, HTTP API, Claude/Bedrock and NVIDIA adapters, ask CLI
 apps/web          React app over the HTTP API
 evals             cases, runner, judge, reports
 ```
