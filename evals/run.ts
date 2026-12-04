@@ -18,6 +18,7 @@ import {
   rerankerFromEnv,
 } from "@proptech/core";
 import { AnthropicModel, bedrockModel, missingCredentials, providerFromEnv, type Effort, type Provider } from "@proptech/server/anthropic";
+import { missingNvidiaCredentials, NvidiaModel } from "@proptech/server/nvidia";
 import { modelFromEnv } from "@proptech/server/select";
 import { evalPaths, loadCases, loadFixtureListings } from "./src/cases.js";
 import { pool, runCase } from "./src/harness.js";
@@ -47,18 +48,29 @@ const model = choice.model;
 const JUDGE_MODEL = process.env.JUDGE_MODEL ?? "claude-sonnet-5-5";
 let judge: ModelJudge | undefined;
 if (!values["no-judge"]) {
-  // The judge runs where the agent runs; JUDGE_PROVIDER overrides it (the demo agent has no provider of its own).
-  const provider = (process.env.JUDGE_PROVIDER as Provider | undefined) ?? (process.env.MODEL_PROVIDER === "demo" ? "anthropic" : providerFromEnv());
-  const missing = missingCredentials(provider);
+  // The judge runs where the agent runs; JUDGE_PROVIDER overrides it. The demo agent has no provider of its own, and
+  // an NVIDIA agent is still graded by Claude, so its report compares with the others (DECISIONS.md 40).
+  const agentProvider = process.env.MODEL_PROVIDER;
+  const provider =
+    (process.env.JUDGE_PROVIDER as Provider | "nvidia" | undefined) ??
+    (agentProvider === "demo" || agentProvider === "nvidia" ? "anthropic" : providerFromEnv());
+  if (provider === "nvidia" && !process.env.JUDGE_MODEL) {
+    console.error("JUDGE_PROVIDER=nvidia needs JUDGE_MODEL, a catalog model other than the agent's.");
+    process.exit(2);
+  }
+  const missing = provider === "nvidia" ? missingNvidiaCredentials() : missingCredentials(provider);
   if (missing) {
     console.error(`The judge needs credentials: ${missing} Or pass --no-judge to skip answer correctness.`);
     process.exit(2);
   }
-  const judgeModel = new AnthropicModel({
-    provider,
-    model: provider === "bedrock" && !JUDGE_MODEL.includes(".") ? bedrockModel(JUDGE_MODEL) : JUDGE_MODEL,
-    effort: (process.env.JUDGE_EFFORT as Effort | undefined) ?? "medium",
-  });
+  const judgeModel =
+    provider === "nvidia"
+      ? new NvidiaModel({ model: JUDGE_MODEL })
+      : new AnthropicModel({
+          provider,
+          model: provider === "bedrock" && !JUDGE_MODEL.includes(".") ? bedrockModel(JUDGE_MODEL) : JUDGE_MODEL,
+          effort: (process.env.JUDGE_EFFORT as Effort | undefined) ?? "medium",
+        });
   judge = new ModelJudge(judgeModel, readFileSync(evalPaths.rubric, "utf8"));
 }
 
@@ -125,7 +137,7 @@ const meta: RunMeta = {
   commit,
   agentModel: model.id,
   judgeModel: judge?.id ?? null,
-  provider: model instanceof AnthropicModel ? model.provider : "local",
+  provider: model instanceof AnthropicModel || model instanceof NvidiaModel ? model.provider : "local",
   retrieval: `${embedder.id}${reranker ? ` + ${reranker.id}` : ", no reranker"}`,
   selection: values.case?.length ? `${cases.length} chosen of ${all}` : values.subset ? `subset, ${cases.length} of ${all}` : `all ${all}`,
   concurrency,

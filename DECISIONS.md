@@ -477,3 +477,33 @@ Decision 33 planned the subset on every pull request. This repo has one author a
 the docs, and pull requests from forks get no secrets anyway. Rejected: the subset on every pull request (about
 $0.25 per push, for pushes that mostly do not change the agent), and no eval in CI at all (a visitor could not see
 the eval run anywhere but in committed reports).
+
+## 40. NVIDIA's hosted models as a third provider, through their OpenAI-compatible API
+
+`MODEL_PROVIDER=nvidia` selects `NvidiaModel` (`packages/server/src/agent/nvidia.ts`), a second adapter behind the
+same `ModelClient` interface (decision 21). It calls the Chat Completions API at `integrate.api.nvidia.com/v1` with an
+`NVIDIA_API_KEY` from build.nvidia.com. The point is a free way to run the agent and the evals on open models
+(Nemotron, Kimi, GLM, Mistral and others in the catalog). It is not a replacement for the default model. The free
+tier is rate-limited, about 40 requests a minute and not published per model, and its terms cover trying things out,
+not production. `NVIDIA_BASE_URL` points the same adapter at a self-hosted NIM container, which serves the same API.
+
+The adapter uses `fetch`, not the `openai` package: one endpoint, a few fields, and no new dependency. It converts
+tool results into `tool` messages and drops provider blocks, because Claude's thinking blocks mean nothing to
+another model. It removes inline `<think>` reasoning, because the guards would otherwise check figures the inquirer
+never sees. It retries a 429 or 5xx up to three times, honouring `Retry-After`. Unparseable tool arguments become `{}`, so
+the MCP tool's own validation reports the error to the model and the loop's repair path handles it. There is no prompt
+caching to ask for: usage reports cached tokens only where the server provides them.
+
+The default model is `nvidia/nemotron-3.5-lightning-30b-a3b`; `NVIDIA_MODEL` changes it. On 2026-12-04 six catalog
+models got one request each with a tool. Lightning answered fastest, in about 0.6 s, with a correct tool call.
+`nvidia/nemotron-3-ultra-550b-a55b` also called the tool correctly, in about 2.6 s, and was the first model run
+through a full inquiry: it gave a cited answer and a viewing hand-off. `moonshotai/kimi-k3.1-pro` returned 503
+(overloaded), and two others did not answer within 60 s. Lightning is small, about 3B active parameters, so Ultra is
+the one to try when it slips. No catalog model has been through the eval yet, so this entry makes no quality claim. The system prompt, the guards and the
+thresholds (decision 36) were tuned on Claude, so expect more forced hand-offs.
+
+The eval judge stays on Claude when the agent runs on NVIDIA, so reports compare across agent models (decision 34).
+`JUDGE_PROVIDER=nvidia` with a `JUDGE_MODEL` runs it on NVIDIA as well, for a run with no paid key at all. Its
+grades are not comparable with Sonnet's. The live agent test stays Claude-only, because its assertions describe
+the tuned model. Rejected: an OpenAI-compatible provider with any base URL and key name. It would be more general,
+but nothing here uses another such service yet, and the name in the logs and reports would say less.
